@@ -1,0 +1,7 @@
+﻿ticker,company,sector,trading_days,latest_close,total_volume,final_cumulative_return_pct,avg_intraday_range_pct
+JPM,JPMorgan Chase,Financials,3,246.7,24600000,1.19,1.24
+MSFT,Microsoft Corp.,Technology,3,437.8,55500000,1.06,1.03
+AAPL,Apple Inc.,Technology,3,249.9,126000000,0.85,1.55
+JNJ,Johnson & Johnson,Health Care,3,157.1,19300000,0.83,1.15
+NVDA,NVIDIA Corp.,Technology,3,138.2,630000000,0.44,2.91
+XOM,Exxon Mobil,Energy,3,111.0,42600000,-1.68,1.99

@@ -1,0 +1,5 @@
+﻿sector,record_count,avg_close,avg_volume,avg_daily_return_pct,avg_intraday_range_pct
+Financials,3,245.47,8200000,0.4,1.24
+Health Care,3,156.5,6433333,0.28,1.15
+Technology,9,274.02,90166667,0.26,1.83
+Energy,3,112.0,14200000,-0.56,1.99
