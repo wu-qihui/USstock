@@ -1,14 +1,29 @@
 import os
 import sqlite3
-from typing import Dict, Tuple
+from typing import Dict, List, Optional, Tuple
 import pandas as pd
 
 
-def load_from_sqlite_by_sql(db_path: str, min_volume: int = 0) -> pd.DataFrame:
+def load_from_sqlite_by_sql(
+    db_path: str,
+    min_volume: int = 0,
+    selected_tickers: Optional[List[str]] = None,
+) -> pd.DataFrame:
     """使用 SQL 查詢從 SQLite3 資料庫讀取資料，再轉為 Pandas DataFrame。"""
     conn = sqlite3.connect(db_path)
     try:
-        query = """
+        where_clauses = ["volume >= ?"]
+        params: list = [min_volume]
+
+        if selected_tickers:
+            clean_tickers = [t.strip().upper() for t in selected_tickers if t and t.strip()]
+            if clean_tickers:
+                placeholders = ", ".join(["?"] * len(clean_tickers))
+                where_clauses.append(f"UPPER(ticker) IN ({placeholders})")
+                params.extend(clean_tickers)
+
+        where_sql = " AND ".join(where_clauses)
+        query = f"""
             SELECT
                 trade_date AS date,
                 ticker,
@@ -21,10 +36,10 @@ def load_from_sqlite_by_sql(db_path: str, min_volume: int = 0) -> pd.DataFrame:
                 volume,
                 intraday_range_pct
             FROM stock_prices
-            WHERE volume >= ?
+            WHERE {where_sql}
             ORDER BY ticker ASC, trade_date ASC
         """
-        df = pd.read_sql_query(query, conn, params=(min_volume,))
+        df = pd.read_sql_query(query, conn, params=tuple(params))
     finally:
         conn.close()
     return df
@@ -58,6 +73,18 @@ def clean_and_prepare_df(df: pd.DataFrame) -> pd.DataFrame:
 
 def summarize_by_sector(df: pd.DataFrame) -> pd.DataFrame:
     """依產業板塊分組統計。"""
+    if df.empty:
+        return pd.DataFrame(
+            columns=[
+                "sector",
+                "record_count",
+                "avg_close",
+                "avg_volume",
+                "avg_daily_return_pct",
+                "avg_intraday_range_pct",
+            ]
+        )
+
     summary = (
         df.groupby("sector", as_index=False)
         .agg(
@@ -77,6 +104,20 @@ def summarize_by_sector(df: pd.DataFrame) -> pd.DataFrame:
 
 def summarize_by_ticker(df: pd.DataFrame) -> pd.DataFrame:
     """依個股分組統計累積報酬與平均日內振幅。"""
+    if df.empty:
+        return pd.DataFrame(
+            columns=[
+                "ticker",
+                "company",
+                "sector",
+                "trading_days",
+                "latest_close",
+                "total_volume",
+                "final_cumulative_return_pct",
+                "avg_intraday_range_pct",
+            ]
+        )
+
     summary = (
         df.groupby(["ticker", "company", "sector"], as_index=False)
         .agg(
@@ -93,9 +134,17 @@ def summarize_by_ticker(df: pd.DataFrame) -> pd.DataFrame:
     return summary.sort_values("final_cumulative_return_pct", ascending=False).reset_index(drop=True)
 
 
-def run_analysis_from_db(db_path: str, output_dir: str) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, Dict[str, str]]:
+def run_analysis_from_db(
+    db_path: str,
+    output_dir: str,
+    selected_tickers: Optional[List[str]] = None,
+) -> Tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, Dict[str, str]]:
     """從 SQLite3 查詢資料並完成分析與報表輸出。"""
-    raw_df = load_from_sqlite_by_sql(db_path, min_volume=0)
+    raw_df = load_from_sqlite_by_sql(
+        db_path,
+        min_volume=0,
+        selected_tickers=selected_tickers,
+    )
     cleaned_df = clean_and_prepare_df(raw_df)
     sector_df = summarize_by_sector(cleaned_df)
     ticker_df = summarize_by_ticker(cleaned_df)
@@ -114,6 +163,8 @@ def run_analysis_from_db(db_path: str, output_dir: str) -> Tuple[pd.DataFrame, p
         "ticker_csv": ticker_csv,
     }
     return cleaned_df, sector_df, ticker_df, paths
+
+
 if __name__ == "__main__":
     base_dir = os.path.dirname(os.path.abspath(__file__))
     db_file = os.path.join(base_dir, "data", "output", "us_stocks.db")

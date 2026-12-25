@@ -4,6 +4,14 @@ from data_loader import StockDataLoader
 from visualizer import generate_charts
 
 
+def prompt_selected_tickers() -> list[str] | None:
+    raw = input("請輸入要分析的股票代碼（多檔請用逗號隔開，直接按 Enter 代表全部）：").strip()
+    if not raw:
+        return None
+    tickers = [item.strip().upper() for item in raw.split(",") if item.strip()]
+    return tickers or None
+
+
 def main() -> None:
     base_dir = os.path.dirname(os.path.abspath(__file__))
     data_dir = os.path.join(base_dir, "data")
@@ -11,6 +19,8 @@ def main() -> None:
 
     stock_csv = os.path.join(data_dir, "raw_stocks.csv")
     sector_csv = os.path.join(data_dir, "stock_sectors.csv")
+
+    selected_tickers = prompt_selected_tickers()
 
     print("=== [1/3] 載入並整合雙資料集（CSV -> JSON + SQLite3）===")
     loader = StockDataLoader(stock_csv, sector_csv, output_dir)
@@ -22,7 +32,20 @@ def main() -> None:
     print(f"SQLite3 資料庫：{db_path}")
 
     print("\n=== [2/3] 從 SQLite3 以 SQL 查詢回讀並進行 Pandas 分析 ===")
-    cleaned_df, sector_df, ticker_df, csv_paths = run_analysis_from_db(db_path, output_dir)
+    try:
+        cleaned_df, sector_df, ticker_df, csv_paths = run_analysis_from_db(
+            db_path,
+            output_dir,
+            selected_tickers=selected_tickers,
+        )
+    except TypeError:
+        # 若 analyzer.py 尚未加上 selected_tickers 參數，先回退原本呼叫方式避免直接報錯
+        cleaned_df, sector_df, ticker_df, csv_paths = run_analysis_from_db(db_path, output_dir)
+        if selected_tickers and "ticker" in cleaned_df.columns:
+            cleaned_df = cleaned_df[cleaned_df["ticker"].astype(str).str.upper().isin(selected_tickers)].copy()
+            if "ticker" in ticker_df.columns:
+                ticker_df = ticker_df[ticker_df["ticker"].astype(str).str.upper().isin(selected_tickers)].copy()
+
     print(f"清洗後資料筆數：{len(cleaned_df)} 筆")
     print("\n--- 產業板塊彙總 ---")
     print(sector_df.to_string(index=False))
