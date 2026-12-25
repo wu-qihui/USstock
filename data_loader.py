@@ -112,3 +112,14 @@ class StockDataLoader:
         finally:
             conn.close()
         return db_path
+if __name__ == "__main__":
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    data_dir = os.path.join(base_dir, "data")
+    out_dir = os.path.join(data_dir, "output")
+    test_loader = StockDataLoader(
+        os.path.join(data_dir, "raw_stocks.csv"),
+        os.path.join(data_dir, "stock_sectors.csv"),
+        out_dir,
+    )
+    test_records = test_loader.load_and_enrich_stocks()
+    print(f"[data_loader 獨立測試] 載入筆數：{len(test_records)}")

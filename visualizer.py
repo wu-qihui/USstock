@@ -64,3 +64,12 @@ def generate_charts(
     saved_files.append(html_path)
 
     return saved_files
+if __name__ == "__main__":
+    from analyzer import run_analysis_from_db
+
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    db_file = os.path.join(base_dir, "data", "output", "us_stocks.db")
+    out_dir = os.path.join(base_dir, "data", "output")
+    c_df, s_df, t_df, _ = run_analysis_from_db(db_file, out_dir)
+    files = generate_charts(c_df, s_df, t_df, out_dir)
+    print("[visualizer 獨立測試] 產出檔案：", files)

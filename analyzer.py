@@ -114,3 +114,9 @@ def run_analysis_from_db(db_path: str, output_dir: str) -> Tuple[pd.DataFrame, p
         "ticker_csv": ticker_csv,
     }
     return cleaned_df, sector_df, ticker_df, paths
+if __name__ == "__main__":
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    db_file = os.path.join(base_dir, "data", "output", "us_stocks.db")
+    out_dir = os.path.join(base_dir, "data", "output")
+    c_df, s_df, t_df, _ = run_analysis_from_db(db_file, out_dir)
+    print(f"[analyzer 獨立測試] 清洗後筆數：{len(c_df)}，產業數：{len(s_df)}，標的數：{len(t_df)}")
